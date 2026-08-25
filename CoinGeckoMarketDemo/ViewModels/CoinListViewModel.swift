@@ -39,6 +39,8 @@ final class CoinListViewModel: ObservableObject {
 
     func loadCoins() async {
         isLoading = true
+        defer { isLoading = false }
+
         errorMessage = nil
 
         do {
@@ -52,8 +54,6 @@ final class CoinListViewModel: ObservableObject {
         } catch {
             show(error)
         }
-
-        isLoading = false
     }
 
     func refresh() async {
@@ -83,8 +83,16 @@ final class CoinListViewModel: ObservableObject {
                 canLoadMore = !nextCoins.isEmpty
                 coins = deduplicated(coins + nextCoins)
             } else {
+                let query = trimmedSearchText
                 let nextIDs = Array(searchCoinIDs.dropFirst(searchLoadedCount).prefix(pageSize))
+                guard !nextIDs.isEmpty else {
+                    canLoadMore = false
+                    return
+                }
+
                 let nextCoins = try await service.fetchMarkets(ids: nextIDs)
+                guard query == trimmedSearchText else { return }
+
                 searchLoadedCount += nextIDs.count
                 canLoadMore = searchLoadedCount < searchCoinIDs.count
                 coins = deduplicated(coins + nextCoins)
@@ -105,6 +113,8 @@ final class CoinListViewModel: ObservableObject {
         }
 
         isLoading = coins.isEmpty
+        defer { isLoading = false }
+
         errorMessage = nil
         canLoadMore = false
 
@@ -122,8 +132,6 @@ final class CoinListViewModel: ObservableObject {
         } catch {
             show(error)
         }
-
-        isLoading = false
     }
 
     private var trimmedSearchText: String {
@@ -131,6 +139,8 @@ final class CoinListViewModel: ObservableObject {
     }
 
     private func show(_ error: Error) {
+        guard !(error is CancellationError) else { return }
+
         let message = error.localizedDescription
         errorMessage = message
         showToast(message)

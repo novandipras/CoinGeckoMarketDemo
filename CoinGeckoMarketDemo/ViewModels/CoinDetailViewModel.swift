@@ -22,6 +22,8 @@ final class CoinDetailViewModel: ObservableObject {
 
     func loadLatest() async {
         isLoading = true
+        defer { isLoading = false }
+
         errorMessage = nil
 
         do {
@@ -29,11 +31,11 @@ final class CoinDetailViewModel: ObservableObject {
         } catch {
             show(error)
         }
-
-        isLoading = false
     }
 
     private func show(_ error: Error) {
+        guard !(error is CancellationError) else { return }
+
         let message = error.localizedDescription
         errorMessage = message
         showToast(message)
